@@ -1,0 +1,5 @@
+package com.finnfood.cantina;
+
+public class SecurityConfig {
+
+}

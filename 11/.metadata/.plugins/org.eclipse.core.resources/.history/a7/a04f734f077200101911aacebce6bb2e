@@ -1,0 +1,97 @@
+package com.finnfood.cantina.controller;
+
+import com.finnfood.cantina.model.Usuario;
+import com.finnfood.cantina.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/usuario")
+public class UsuarioController {
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @GetMapping("/findAll")
+    public List<Usuario> findAll() {
+        return usuarioRepository.findByAtivoTrue();
+    }
+
+    @GetMapping("/findById/{id}")
+    public ResponseEntity<Usuario> findById(@PathVariable Long id) {
+        Optional<Usuario> usuario = usuarioRepository.findById(id);
+        return usuario.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/findByEmail/{email}")
+    public ResponseEntity<Usuario> findByEmail(@PathVariable String email) {
+        Optional<Usuario> usuario = usuarioRepository.findByEmail(email);
+        return usuario.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/findByNome")
+    public List<Usuario> findByNome(@RequestParam String nome) {
+        return usuarioRepository.findByNomeContaining(nome);
+    }
+
+    @PostMapping("/create")
+    public ResponseEntity<?> create(@Valid @RequestBody Usuario usuario) {
+        if (usuarioRepository.existsByEmail(usuario.getEmail())) {
+            return ResponseEntity.badRequest().body("Email já cadastrado");
+        }
+        
+        usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
+        Usuario savedUsuario = usuarioRepository.save(usuario);
+        return ResponseEntity.ok(savedUsuario);
+    }
+
+    @PostMapping("/signup")
+    public ResponseEntity<?> signup(@Valid @RequestBody Usuario usuario) {
+        return create(usuario);
+    }
+
+    @PutMapping("/update/{id}")
+    public ResponseEntity<Usuario> update(@PathVariable Long id, @Valid @RequestBody Usuario usuario) {
+        Optional<Usuario> existingUsuario = usuarioRepository.findById(id);
+        if (existingUsuario.isPresent()) {
+            Usuario user = existingUsuario.get();
+            user.setNome(usuario.getNome());
+            user.setEmail(usuario.getEmail());
+            if (usuario.getSenha() != null && !usuario.getSenha().isEmpty()) {
+                user.setSenha(passwordEncoder.encode(usuario.getSenha()));
+            }
+            return ResponseEntity.ok(usuarioRepository.save(user));
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PutMapping("/inativar/{id}")
+    public ResponseEntity<Usuario> inativar(@PathVariable Long id) {
+        Optional<Usuario> usuario = usuarioRepository.findById(id);
+        if (usuario.isPresent()) {
+            Usuario user = usuario.get();
+            user.setAtivo(false);
+            return ResponseEntity.ok(usuarioRepository.save(user));
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PutMapping("/reativar/{id}")
+    public ResponseEntity<Usuario> reativar(@PathVariable Long id) {
+        Optional<Usuario> usuario = usuarioRepository.findById(id);
+        if (usuario.isPresent()) {
+            Usuario user = usuario.get();
+            user.setAtivo(true);
+            return ResponseEntity.ok(usuarioRepository.save(user));
+        }
+        return ResponseEntity.notFound().build();
+    }
+}
